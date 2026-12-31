@@ -194,7 +194,10 @@ def create_package_xml_file(export_path: str, package_name: str):
 
   <exec_depend>joint_state_publisher</exec_depend>
   <exec_depend>joint_state_publisher_gui</exec_depend>
+  <exec_depend>nav2_rviz_plugins</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>xacro</exec_depend>
 
@@ -422,7 +425,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(pkg_ros_gz_sim, "launch", "gz_sim.launch.py")
         ),
-        launch_arguments={{"gz_args": "-r " + default_world_path}}.items(),
+        launch_arguments={{"gz_args": ["-r ", LaunchConfiguration("world")]}}.items(),
     )
 
     # Takes the description and joint angles as inputs and publishes the 3D poses of the robot links
@@ -478,22 +481,22 @@ def generate_launch_description():
         executable="parameter_bridge",
         arguments=[
             # Clock (IGN -> ROS2)
-            "/clock@rosgraph_msgs/msg/Clock@gz.msgs.Clock",
+            "/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock",
             # Joint states (IGN -> ROS2)
-            "/joint_states@sensor_msgs/msg/JointState@gz.msgs.Model",
+            "/model/{robot_name}/joint_state@sensor_msgs/msg/JointState[ignition.msgs.Model",
             # CMD VEL (ROS2 -> IGN)
-            "/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist",
+            "/model/{robot_name}/cmd_vel@geometry_msgs/msg/Twist]ignition.msgs.Twist",
             # ODOM (IGN -> ROS2)
-            "/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry",
+            "/model/{robot_name}/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry",
             # LIDAR (IGN -> ROS2)
-            "/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan",
+            "/scan@sensor_msgs/msg/LaserScan[ignition.msgs.LaserScan",
             # # LIDAR POINTCLOUD (IGN -> ROS2)
-            "/scan/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked",
+            "/scan/points@sensor_msgs/msg/PointCloud2[ignition.msgs.PointCloudPacked",
             # TF (IGN -> ROS2)
-            "/tf@tf2_msgs/msg/TFMessage@gz.msgs.Pose_V"
+            "/model/{robot_name}/tf@tf2_msgs/msg/TFMessage[ignition.msgs.Pose_V"
         ],
         remappings=[
-            ("/world/base_world/model/{robot_name}/joint_state", "joint_states"),
+            ("/model/{robot_name}/joint_state", "joint_states"),
             ("/model/{robot_name}/cmd_vel", "cmd_vel"),
             ("/model/{robot_name}/odometry", "odom"),
             ("/model/{robot_name}/tf", "tf"),

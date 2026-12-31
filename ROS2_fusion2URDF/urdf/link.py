@@ -44,6 +44,17 @@ class Link(Element):
         }
         self.inertial.set_inertia_values(inertia_dict=inertia_dict)
 
+    def has_valid_inertia(self, link_occ: adsk.fusion.Occurrence) -> bool:
+        mass = float(self.inertial.get_mass_value())
+        i = {name: float(value) for name, value in self.inertial.get_inertia_values().items()}
+        moments = np.linalg.eigvalsh([[i['ixx'], i['ixy'], i['ixz']],
+                                      [i['ixy'], i['iyy'], i['iyz']],
+                                      [i['ixz'], i['iyz'], i['izz']]]) # Sorted from smallest to largest
+        bounding_box = link_occ.boundingBox
+        size = bounding_box.minPoint.distanceTo(bounding_box.maxPoint) / 100.0 ## cm to m
+        # A real object has positive moments, no moment larger than the other two combined, and all of its mass within its own size
+        return (mass > 0.0) and (moments[0] > 0.0) and (moments[0] + moments[1] >= 0.999 * moments[2]) and (moments[2] <= mass * size**2)
+
     def set_materials(self, link_occ: adsk.fusion.Occurrence):
         self.visual.set_material(link_occ)
         self.collision.set_contact_coefficients(link_occ)
@@ -108,6 +119,8 @@ class Visual(LinkElement):
     
     def set_material(self, link_occ: adsk.fusion.Occurrence):
         material = link_occ.component.material
+        if material == None:
+            return
         material_name = f'{material.name.replace(" ", "_")}'
         self.__material = Element("material", attrib={"name":material_name})
         self.append(self.__material)
@@ -129,6 +142,8 @@ class Collision(LinkElement):
 
     def set_contact_coefficients(self, link_occ: adsk.fusion.Occurrence):
         material = link_occ.component.material
+        if material == None:
+            return
         material_name = f'{material.name.replace(" ", "_")}'
         self.__contact_coefficients = X.If(f"${{'{material_name}' in existing_contact_coefficients}}")
         self.__contact_coefficients.append(X.InsertBlock(f'{material_name}_contact_coefficients'))

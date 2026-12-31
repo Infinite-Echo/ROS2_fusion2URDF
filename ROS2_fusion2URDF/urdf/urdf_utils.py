@@ -27,12 +27,6 @@ def tf_to_rpy_str(tf: np.ndarray[(4,4), np.dtype[any]]) -> str:
     rpy_str = f'{round(rpy[0], 6)} {round(rpy[1], 6)} {round(rpy[2], 6)}'
     return rpy_str
 
-def get_joint_child_occ(parent: adsk.fusion.Occurrence, joint: adsk.fusion.AsBuiltJoint) -> adsk.fusion.Occurrence:
-    if(parent.name == joint.occurrenceOne.name):
-        return joint.occurrenceTwo
-    else:
-        return joint.occurrenceOne
-    
 def calc_parent_to_child_tf(parent: adsk.fusion.Occurrence, child: adsk.fusion.Occurrence) -> np.ndarray[(4,4), np.dtype[any]]:
     parent_tf = get_occurrence_tf(parent)
     child_tf = get_occurrence_tf(child)
@@ -47,4 +41,5 @@ def parse_name(name: str) -> str:
     return None
 
 def parse_occ_name(occ: adsk.fusion.Occurrence) -> str:
-    return parse_name(occ.name)
+    # RViz can not load meshes with spaces in the filename
+    return parse_name(occ.name).replace(' ', '_')

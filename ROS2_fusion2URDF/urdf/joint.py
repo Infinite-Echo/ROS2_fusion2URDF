@@ -6,7 +6,7 @@ from .urdf_utils import get_occurrence_tf, tf_to_rpy_str, tf_to_xyz_str
 
 class Joint(Element):
     def __init__(self, name: str, joint: adsk.fusion.AsBuiltJoint, cmd_inputs: adsk.core.CommandInputs, app: adsk.core.Application):
-        if name == 'base':
+        if joint is None: # The base_footprint joint and rigid groups have no matching Fusion joint
             joint_type = 'fixed'
         else:
             joint_type = self.convert_fusion_joint_type_to_URDF(joint=joint)
@@ -21,7 +21,6 @@ class Joint(Element):
         self.append(self.__child)
         self.set_joint_dynamics(joint=joint)
         if(joint_type != 'fixed'):
-            self.set_axis_value(joint=joint)
             self.set_joint_limits(joint=joint)
 
     def convert_fusion_joint_type_to_URDF(self, joint: adsk.fusion.AsBuiltJoint) -> str:
@@ -46,7 +45,7 @@ class Joint(Element):
                 self.append(self.__limit)
 
     def set_joint_dynamics(self, joint: adsk.fusion.AsBuiltJoint):
-        if joint is None: # The base_footprint joint has no matching Fusion joint
+        if joint is None:
             return
         joint_dynamics_table = adsk.core.TableCommandInput.cast(self._cmd_inputs.itemById('joint_dynamics_table'))
         self.__dynamics = Element("dynamics")
@@ -59,8 +58,9 @@ class Joint(Element):
                     self.__dynamics.attrib['damping'] = str(joint_damping)
                     self.append(self.__dynamics)
         
-    def set_axis_value(self, joint: adsk.fusion.AsBuiltJoint):
-        axis_vector = joint.geometry.primaryAxisVector.asArray()
+    def set_axis_value(self, axis_vector: np.ndarray):
+        if self.attrib["type"] == 'fixed':
+            return
         self.__axis = Element("axis", attrib={"xyz": f"{round(axis_vector[0], 6)} {round(axis_vector[1], 6)} {round(axis_vector[2], 6)}"})
         self.append(self.__axis)
 

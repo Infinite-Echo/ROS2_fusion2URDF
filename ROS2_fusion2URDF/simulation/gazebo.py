@@ -10,7 +10,10 @@ class GazeboXacro(ElementTree):
     def __init__(self, robot_name: str, design: adsk.fusion.Design, 
                  app: adsk.core.Application, cmd_inputs: adsk.core.CommandInputs):
         super().__init__(Element('robot', {"name": robot_name, "xmlns:xacro": "http://www.ros.org/wiki/xacro"}))
-        self.getroot().append(GazeboPlugin('ignition-gazebo-joint-state-publisher-system', 'ignition::gazebo::systems::JointStatePublisher'))
+        joint_state_publisher = GazeboPlugin('ignition-gazebo-joint-state-publisher-system', 'ignition::gazebo::systems::JointStatePublisher')
+        # The default topic contains the name of the world, so set it to work with any world
+        joint_state_publisher.add_parameter('topic', f'/model/{robot_name}/joint_state')
+        self.getroot().append(joint_state_publisher)
         self._design = design
         self._app = app
         self._cmd_inputs = cmd_inputs
@@ -20,6 +23,10 @@ class GazeboPlugin(Element):
         super().__init__('gazebo')
         self._plugin = Element('plugin', attrib={'filename':filename, 'name':name})
         self.append(self._plugin)
+
+    def add_parameter(self, name: str, value: str):
+        parameter = SubElement(self._plugin, name)
+        parameter.text = value
 
 class JointPositionController(GazeboPlugin):
     def __init__(self, joint_name: str):

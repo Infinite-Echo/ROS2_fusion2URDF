@@ -20,7 +20,7 @@ from .urdf.joint import Joint
 from .urdf.link import Link
 from .urdf.URDF import URDF
 import numpy as np
-from .urdf.urdf_utils import get_joint_child_occ, get_occurrence_tf
+from .urdf.urdf_utils import get_occurrence_tf
 from .ROS2.robot_description_pkg import generate_robot_description_pkg
 import yaml 
 
@@ -163,6 +163,17 @@ class ExportUrdfCommandCreaterHandler(adsk.core.CommandCreatedEventHandler):
         except:
             _ui.messageBox('Failed:\n{}'.format(traceback.format_exc()))
 
+def show_component_warning(components: list[str], problem: str):
+    if not components:
+        return
+    message = f'{len(components)} components {problem}:'
+    _app.log('Warning: ' + '\n'.join([message] + components))
+    max_shown = 15
+    message += '\n\n' + '\n'.join(components[:max_shown])
+    if len(components) > max_shown:
+        message += f'\n...and {len(components) - max_shown} more (see the Text Commands window)'
+    _ui.messageBox(message, 'Export URDF')
+
 class ExportUrdfCommandExecuteHandler(adsk.core.CommandEventHandler):
     def __init__(self):
         super().__init__()
@@ -190,9 +201,11 @@ class ExportUrdfCommandExecuteHandler(adsk.core.CommandEventHandler):
             generate_robot_description_pkg(export_path=export_path, robot_name=robot_name, app=_app)
             urdf = URDF(robot_name=robot_name, export_path=export_path, app=_app, inputs=inputs)
             urdf.create_base_link(base_link_occ=base_link, base_footprint=base_footprint)
-            urdf.traverse_link(parent_link=base_link, parent_joint=None)
+            urdf.traverse_link(parent_link=base_link, parent_connection=None)
             urdf.export()
             _app.log(f'Export Finished')
+            show_component_warning(urdf.get_missing_components(), 'were not exported because no as-built joint or rigid group connects them to the base link')
+            show_component_warning(urdf.invalid_inertia_components, 'have an impossible inertia, so Gazebo may not load the robot. Check their physical material in Fusion')
 
         except:
             _ui.messageBox('Failed:\n{}'.format(traceback.format_exc()))
