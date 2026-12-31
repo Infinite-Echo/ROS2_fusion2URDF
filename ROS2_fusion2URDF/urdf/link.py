@@ -1,7 +1,6 @@
 from xml.etree.ElementTree import ElementTree, Element, SubElement
 import xml.etree.ElementTree as ET
 import numpy as np
-from scipy.spatial.transform.rotation import Rotation as R
 import adsk, adsk.core, adsk.fusion, traceback
 from .urdf_utils import get_occurrence_tf, tf_to_rpy_str, tf_to_xyz_str
 from . import xacro as X

@@ -46,13 +46,15 @@ class Joint(Element):
                 self.append(self.__limit)
 
     def set_joint_dynamics(self, joint: adsk.fusion.AsBuiltJoint):
+        if joint is None: # The base_footprint joint has no matching Fusion joint
+            return
         joint_dynamics_table = adsk.core.TableCommandInput.cast(self._cmd_inputs.itemById('joint_dynamics_table'))
         self.__dynamics = Element("dynamics")
         for i in range(1, joint_dynamics_table.rowCount):
             if joint.name.replace(" ", "_") == joint_dynamics_table.getInputAtPosition(i, 0).value:
                 joint_friction = float(joint_dynamics_table.getInputAtPosition(i, 1).value)
                 joint_damping = float(joint_dynamics_table.getInputAtPosition(i, 2).value)
-                if joint_friction != 0.0 and joint_damping != 0.0:
+                if joint_friction != 0.0 or joint_damping != 0.0:
                     self.__dynamics.attrib['friction'] = str(joint_friction)
                     self.__dynamics.attrib['damping'] = str(joint_damping)
                     self.append(self.__dynamics)

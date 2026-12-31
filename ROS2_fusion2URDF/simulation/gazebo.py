@@ -2,7 +2,6 @@ from xml.etree.ElementTree import ElementTree, Element, SubElement
 import xml.etree.ElementTree as ET
 import xml.dom.minidom
 import numpy as np
-from scipy.spatial.transform.rotation import Rotation as R
 import adsk, adsk.core, adsk.fusion, traceback
 import os, sys
 import yaml

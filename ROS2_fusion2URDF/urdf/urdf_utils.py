@@ -1,8 +1,8 @@
 from xml.etree.ElementTree import ElementTree, Element, SubElement
 import xml.etree.ElementTree as ET
 import numpy as np
-from scipy.spatial.transform.rotation import Rotation as R
 import adsk, adsk.core, adsk.fusion, traceback
+import math
 import re
 
 def get_occurrence_tf(occurrence: adsk.fusion.Occurrence) -> np.ndarray[(4,4), np.dtype[any]]:
@@ -14,8 +14,16 @@ def tf_to_xyz_str(tf: np.ndarray[(4,4), np.dtype[any]]) -> str:
     return xyz_str
 
 def tf_to_rpy_str(tf: np.ndarray[(4,4), np.dtype[any]]) -> str:
-    rotation = R.from_matrix(tf[0:3, 0:3])
-    rpy = rotation.as_euler('xyz', degrees=False)
+    # Fixed-axis roll, pitch, yaw as used by URDF: R = Rz(yaw) * Ry(pitch) * Rx(roll)
+    cos_pitch = math.hypot(tf[0, 0], tf[1, 0])
+    pitch = math.atan2(-tf[2, 0], cos_pitch)
+    if cos_pitch > 1e-7:
+        roll = math.atan2(tf[2, 1], tf[2, 2])
+        yaw = math.atan2(tf[1, 0], tf[0, 0])
+    else: # Gimbal lock: only roll and yaw combined is defined, so use yaw = 0
+        roll = math.atan2(-tf[1, 2], tf[1, 1])
+        yaw = 0.0
+    rpy = (roll, pitch, yaw)
     rpy_str = f'{round(rpy[0], 6)} {round(rpy[1], 6)} {round(rpy[2], 6)}'
     return rpy_str
 

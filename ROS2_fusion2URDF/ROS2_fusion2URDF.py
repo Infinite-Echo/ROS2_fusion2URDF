@@ -1,4 +1,17 @@
 import adsk, adsk.core, adsk.fusion, traceback
+from .utils import dependencies
+
+def _confirm_install(missing):
+    ui = adsk.core.Application.get().userInterface
+    return ui.messageBox(
+        'This script needs: ' + ', '.join(missing) +
+        '\n\nDownload and install now? Fusion may freeze briefly.',
+        'Export URDF', adsk.core.MessageBoxButtonTypes.YesNoButtonType
+    ) == adsk.core.DialogResults.DialogYes
+
+# Must run before any import that uses numpy or yaml, including our own modules.
+dependencies.ensure(_confirm_install)
+
 import os
 import sys
 from .utils import command_utils
@@ -7,7 +20,6 @@ from .urdf.joint import Joint
 from .urdf.link import Link
 from .urdf.URDF import URDF
 import numpy as np
-from scipy.spatial.transform.rotation import Rotation as R
 from .urdf.urdf_utils import get_joint_child_occ, get_occurrence_tf
 from .ROS2.robot_description_pkg import generate_robot_description_pkg
 import yaml 
