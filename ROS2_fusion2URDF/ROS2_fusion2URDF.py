@@ -1,4 +1,17 @@
 import adsk, adsk.core, adsk.fusion, traceback
+from .utils import dependencies
+
+def _confirm_install(missing):
+    ui = adsk.core.Application.get().userInterface
+    return ui.messageBox(
+        'This script needs: ' + ', '.join(missing) +
+        '\n\nDownload and install now? Fusion may freeze briefly.',
+        'Export URDF', adsk.core.MessageBoxButtonTypes.YesNoButtonType
+    ) == adsk.core.DialogResults.DialogYes
+
+# Must run before any import that uses numpy or yaml, including our own modules.
+dependencies.ensure(_confirm_install)
+
 import os
 import sys
 from .utils import command_utils
@@ -7,8 +20,7 @@ from .urdf.joint import Joint
 from .urdf.link import Link
 from .urdf.URDF import URDF
 import numpy as np
-from scipy.spatial.transform.rotation import Rotation as R
-from .urdf.urdf_utils import get_joint_child_occ, get_occurrence_tf
+from .urdf.urdf_utils import get_occurrence_tf
 from .ROS2.robot_description_pkg import generate_robot_description_pkg
 import yaml 
 
@@ -151,6 +163,17 @@ class ExportUrdfCommandCreaterHandler(adsk.core.CommandCreatedEventHandler):
         except:
             _ui.messageBox('Failed:\n{}'.format(traceback.format_exc()))
 
+def show_component_warning(components: list[str], problem: str):
+    if not components:
+        return
+    message = f'{len(components)} components {problem}:'
+    _app.log('Warning: ' + '\n'.join([message] + components))
+    max_shown = 15
+    message += '\n\n' + '\n'.join(components[:max_shown])
+    if len(components) > max_shown:
+        message += f'\n...and {len(components) - max_shown} more (see the Text Commands window)'
+    _ui.messageBox(message, 'Export URDF')
+
 class ExportUrdfCommandExecuteHandler(adsk.core.CommandEventHandler):
     def __init__(self):
         super().__init__()
@@ -175,12 +198,14 @@ class ExportUrdfCommandExecuteHandler(adsk.core.CommandEventHandler):
             robot_name = adsk.core.StringValueCommandInput.cast(inputs.itemById('robot_name_string_input')).value
             export_path = adsk.core.TextBoxCommandInput.cast(inputs.itemById('export_path_display')).text
             
-            generate_robot_description_pkg(export_path=export_path, robot_name=robot_name)
+            generate_robot_description_pkg(export_path=export_path, robot_name=robot_name, app=_app)
             urdf = URDF(robot_name=robot_name, export_path=export_path, app=_app, inputs=inputs)
             urdf.create_base_link(base_link_occ=base_link, base_footprint=base_footprint)
-            urdf.traverse_link(parent_link=base_link, parent_joint=None)
+            urdf.traverse_link(parent_link=base_link, parent_connection=None)
             urdf.export()
             _app.log(f'Export Finished')
+            show_component_warning(urdf.get_missing_components(), 'were not exported because no as-built joint or rigid group connects them to the base link')
+            show_component_warning(urdf.invalid_inertia_components, 'have an impossible inertia, so Gazebo may not load the robot. Check their physical material in Fusion')
 
         except:
             _ui.messageBox('Failed:\n{}'.format(traceback.format_exc()))

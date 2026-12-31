@@ -19,27 +19,32 @@ class Mats(ElementTree):
         self._mat_table = material_table
         self._app = app
         self._existing_contact_coefficients = []
-        materials_list = []
-        for i in range(design.materials.count):
-            material_name = design.materials.item(i).name
-            if material_name not in materials_list:
-                materials_list.append(material_name)
-                self.add_new_material(design.materials.item(i))
+        self._material_names = []
         self.create_coefficients(material_table)
 
     def add_new_material(self, material: adsk.core.Material):
-        appearance = (material.appearance)
-        if not appearance.isUsed:
+        if material.name in self._material_names:
             return
-        if not appearance.hasTexture:
-            color = adsk.core.ColorProperty.cast(appearance.appearanceProperties.itemByName('Color'))
-            rgba_values = color.value.getColor()
-        else:
-            self._app.log(f'''Warning: Material "{material.name}" Has Appearance "{appearance.name}" Which Contains a Texture. Texture Support Is Not Implemented Yet. Texture Will Be Ignored and Replaced With White. Texture Can Be Manually Added in to the URDF Later if Desired or Assign a Different Appearance to the Material to Change the Color.''')
-            rgba_values = [True, 255, 255, 255, 255]
+        self._material_names.append(material.name)
+        rgba_values = self.get_rgba_values(material)
         new_mat = Element('material', attrib={'name':f'{material.name.replace(" ", "_")}'})
         new_mat.append(Element('color', attrib={'rgba': f'{rgba_values[1]/255} {rgba_values[2]/255} {rgba_values[3]/255} {rgba_values[4]/255}'}))
         self.getroot().append(new_mat)
+
+    def get_rgba_values(self, material: adsk.core.Material) -> list:
+        default_rgba_values = [True, 255, 255, 255, 255]
+        appearance = material.appearance
+        if appearance == None:
+            self._app.log(f'Warning: Material "{material.name}" Has No Appearance. White Will Be Used Instead.')
+            return default_rgba_values
+        if appearance.hasTexture:
+            self._app.log(f'''Warning: Material "{material.name}" Has Appearance "{appearance.name}" Which Contains a Texture. Texture Support Is Not Implemented Yet. Texture Will Be Ignored and Replaced With White. Texture Can Be Manually Added in to the URDF Later if Desired or Assign a Different Appearance to the Material to Change the Color.''')
+            return default_rgba_values
+        color = adsk.core.ColorProperty.cast(appearance.appearanceProperties.itemByName('Color'))
+        if (color == None) or (color.value == None):
+            self._app.log(f'Warning: Material "{material.name}" Has Appearance "{appearance.name}" Which Has No Color. White Will Be Used Instead.')
+            return default_rgba_values
+        return color.value.getColor()
 
     def create_coefficients(self, material_table: adsk.core.TableCommandInput):
         for i in range(1, material_table.rowCount):

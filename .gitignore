@@ -1,3 +1,5 @@
 __pycache__
 .vscode/
 ROS2_fusion2URDF/.env
+export_test/
+_deps/
